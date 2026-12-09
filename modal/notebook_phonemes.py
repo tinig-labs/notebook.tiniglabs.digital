@@ -51,6 +51,9 @@ import re
 
 import modal
 
+# Base64 of an uncompressed P-256 point: 65 bytes = 87 chars + one "=".
+EPH_PUB_RE = re.compile(r"[A-Za-z0-9+/]{87}=")
+
 APP_NAME = "tinig-notebook-phonemes"
 ORIGIN = "https://notebook.tiniglabs.digital"
 SECRET_NAME = APP_NAME  # holds PHONEMES_TOKEN, shared with the Worker as MODAL_TOKEN
@@ -75,12 +78,26 @@ PHONE = re.compile(r"^/(.+)/$")  # POWSM writes each phone as its own token, e.g
 # ---- Sealing (end-to-end: only the user's devices and this worker see audio and IPA) ----------
 
 
+def _load_seal_key(private_pem: str):
+    """Load SEAL_PRIVATE_KEY. Accepts a full PEM, or just its base64 body (what survives
+    pasting the PEM into a single-line secret field: headers or line breaks lost)."""
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+
+    text = private_pem.strip().replace("\\n", "\n")  # literal \n from a single-line paste
+    if "-----BEGIN" in text:
+        return serialization.load_pem_private_key(text.encode(), password=None)
+    body = re.sub(r"\s+", "", text)
+    return serialization.load_der_private_key(base64.b64decode(body, validate=True), password=None)
+
+
 def _seal_keys(private_pem: str, eph_pub: bytes) -> tuple[bytes, bytes]:
-    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-    priv = serialization.load_pem_private_key(private_pem.encode(), password=None)
+    priv = _load_seal_key(private_pem)
     if not isinstance(priv, ec.EllipticCurvePrivateKey) or priv.curve.name != "secp256r1":
         raise ValueError("SEAL_PRIVATE_KEY must be a P-256 key")
     peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), eph_pub)
@@ -312,7 +329,7 @@ def api():
         check(authorization)
         if not x_job_id or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", x_job_id):
             raise HTTPException(status_code=400, detail="bad job id")
-        if not x_eph_pub or not re.fullmatch(r"[A-Za-z0-9+/]{86}==", x_eph_pub):
+        if not x_eph_pub or not EPH_PUB_RE.fullmatch(x_eph_pub):
             raise HTTPException(status_code=400, detail="sealed jobs only")
         data = await read(request)
         await Phonemes().run_job.spawn.aio(data, x_job_id, x_eph_pub)

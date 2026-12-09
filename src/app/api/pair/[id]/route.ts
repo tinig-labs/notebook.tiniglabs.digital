@@ -2,7 +2,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { DEVICE_HEADER, deviceUser } from "@/lib/devices";
 import { checkKey } from "@/lib/keystate";
-import { PAIR_ID } from "@/lib/crypto/e2ee";
+import { P256_PUB_B64, PAIR_ID } from "@/lib/crypto/e2ee";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -40,7 +40,7 @@ export async function POST(r: Request, c: Ctx) {
   const me = r.headers.get(DEVICE_HEADER)!;
   if (!row || row.deviceId === me) return Response.json({ error: "This request has expired. Start again on the new device." }, { status: 404 });
   const b = (await r.json().catch(() => null)) as { ephPub?: string; wrapped?: string } | null;
-  if (typeof b?.ephPub !== "string" || !/^[A-Za-z0-9+/]{86}==$/.test(b.ephPub)) return Response.json({ error: "bad ephPub" }, { status: 400 });
+  if (typeof b?.ephPub !== "string" || !P256_PUB_B64.test(b.ephPub)) return Response.json({ error: "bad ephPub" }, { status: 400 });
   if (typeof b.wrapped !== "string" || !/^[A-Za-z0-9+/=]{40,200}$/.test(b.wrapped)) return Response.json({ error: "bad wrapped" }, { status: 400 });
   const p = schema.pairings;
   const [done] = await db()
