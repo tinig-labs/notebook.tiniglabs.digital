@@ -3,10 +3,11 @@ import { db, schema } from "@/db";
 import { deviceUser } from "@/lib/devices";
 import { audioBucket, rateLimit } from "@/lib/cf";
 import { MAX_AUDIO_BYTES } from "@/lib/constants";
+import { checkKey } from "@/lib/keystate";
 
 /**
  * Encrypted audio, keyed by recording id. The browser encrypts before upload and decrypts after
- * download, so this route (and R2) only ever handle ciphertext. The bucket has no public URL.
+ * download with a key the server never has, so this route (and R2) only ever handle ciphertext. The bucket has no public URL.
  */
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -25,6 +26,8 @@ export async function PUT(r: Request, c: Ctx) {
   if (g.error) return g.error;
   const { user } = g;
   const { id } = await c.params;
+  const stale = await checkKey(r, user.id);
+  if (stale) return stale;
   if (!(await rateLimit("UPLOAD_LIMITER", user.id))) return Response.json({ error: "Slow down." }, { status: 429 });
   // The recording row is synced first, so it must already exist and belong to this user.
   if (!(await own(user.id, id))) return Response.json({ error: "Not found" }, { status: 404 });

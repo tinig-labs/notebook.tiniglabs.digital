@@ -3,35 +3,41 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { audioBucket, queueBucket } from "@/lib/cf";
 import { markQueued } from "@/lib/ipa-queue";
-import { userDek } from "@/lib/crypto/server";
-import { aadAudio, aadRecord, open, sealJson } from "@/lib/crypto/aead";
-import { submitJob, type IpaResult } from "@/lib/modal";
+import { submitJob } from "@/lib/modal";
 import { IPA_MAX_ATTEMPTS } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 
-export type TranscriptPayload = IpaResult & { recordingId: string; createdAt: number };
+/**
+ * Transcription without the server ever seeing audio or IPA:
+ *   1. the device seals the clip to Modal's public key and PUTs it to /api/recordings/[id]/ipa-input
+ *      (stored in R2 under ipaInputKey(id));
+ *   2. startTranscription forwards those bytes to Modal unchanged;
+ *   3. Modal opens them in memory, transcribes, and seals the result to a key only the user's
+ *      devices hold; finishTranscription stores that as records.ipa_result;
+ *   4. a device opens it and saves the transcript record (src/lib/local/sync.ts).
+ */
 
-const nextRev = sql`nextval(pg_get_serial_sequence('records', 'rev'))`;
 export const transcriptId = (recordingId: string) => `t_${recordingId}`;
+export const ipaInputKey = (recordingId: string) => `ipa-req/${recordingId}`;
 /** A job not answered within this long is retried by the cron (GPU timeout is 10 min). */
 export const CLAIM_STALE = sql`interval '12 minutes'`;
+export const RETRY_ON_DEVICE = "Request transcription again on your device.";
 
+const nextRev = sql`nextval(pg_get_serial_sequence('records', 'rev'))`;
 const t = schema.records;
 
-async function fail(id: string, attempts: number, msg: string) {
+async function fail(id: string, attempts: number, msg: string, retryable = true) {
   console.error("transcription failed", id, msg);
-  const retry = attempts < IPA_MAX_ATTEMPTS;
+  const retry = retryable && attempts < IPA_MAX_ATTEMPTS;
   await db()
     .update(t)
     .set({ ipaStatus: retry ? "queued" : "failed", ipaError: msg.slice(0, 300), ipaClaimedAt: null, rev: nextRev })
     .where(eq(t.id, id));
   if (retry) await markQueued(queueBucket());
+  else await audioBucket().delete(ipaInputKey(id)).catch(() => {});
 }
 
-/**
- * Step 1: decrypt one recording in memory and hand it to Modal. Returns in a few seconds; the
- * result arrives at /api/ipa-callback. Plain audio is never written anywhere.
- */
+/** Step 2: hand the sealed clip to Modal. Returns in a few seconds; the answer comes to /api/ipa-callback. */
 export async function startTranscription(id: string, userId: string) {
   const [row] = await db()
     .update(t)
@@ -42,17 +48,21 @@ export async function startTranscription(id: string, userId: string) {
         eq(t.userId, userId),
         eq(t.ipaStatus, "queued"),
         eq(t.deleted, false),
-        eq(t.audioUploaded, true),
         sql`(${t.ipaClaimedAt} is null or ${t.ipaClaimedAt} < now() - ${CLAIM_STALE})`,
       ),
     )
     .returning({ attempts: t.ipaAttempts });
   if (!row) return false;
   try {
-    const obj = await audioBucket().get(id);
-    if (!obj) throw new Error("audio missing");
-    const wav = await open(await userDek(userId), new Uint8Array(await obj.arrayBuffer()), aadAudio(id));
-    await submitJob(id, wav);
+    const obj = await audioBucket().get(ipaInputKey(id));
+    // Queued before end-to-end encryption, when the server could still open the audio itself.
+    if (!obj) {
+      await fail(id, row.attempts, RETRY_ON_DEVICE, false);
+      return false;
+    }
+    const ephPub = obj.customMetadata?.ephPub;
+    if (!ephPub || obj.customMetadata?.userId !== userId) throw new Error("sealed input has no key");
+    await submitJob(id, new Uint8Array(await obj.arrayBuffer()), ephPub);
     return true;
   } catch (e) {
     await fail(id, row.attempts, e instanceof Error ? e.message : String(e));
@@ -60,8 +70,8 @@ export async function startTranscription(id: string, userId: string) {
   }
 }
 
-/** Step 2: Modal's result. Encrypted as a `transcript` record, which reaches devices through sync. */
-export async function finishTranscription(id: string, result: IpaResult | { error: string }) {
+/** Step 3: Modal's answer, still sealed. Reaches the user's devices through sync. */
+export async function finishTranscription(id: string, result: { sealed: string } | { error: string }) {
   const [row] = await db()
     .select({ userId: t.userId, attempts: t.ipaAttempts })
     .from(t)
@@ -72,19 +82,8 @@ export async function finishTranscription(id: string, result: IpaResult | { erro
     await fail(id, row.attempts, `model: ${result.error}`);
     return true;
   }
-  const dek = await userDek(row.userId);
-  const tid = transcriptId(id);
-  const payload: TranscriptPayload = { recordingId: id, model: result.model, ipa: result.ipa, segments: result.segments, createdAt: Date.now() };
-  const data = await sealJson(dek, payload, aadRecord(tid));
-  await db()
-    .insert(t)
-    .values({ id: tid, userId: row.userId, kind: "transcript", parentId: id, clientUpdatedAt: new Date(), data })
-    .onConflictDoUpdate({
-      target: t.id,
-      set: { data, clientUpdatedAt: new Date(), deleted: false, rev: nextRev },
-      setWhere: sql`${t.userId} = ${row.userId}`,
-    });
-  await db().update(t).set({ ipaStatus: "done", ipaError: null, ipaClaimedAt: null, rev: nextRev }).where(eq(t.id, id));
+  await db().update(t).set({ ipaStatus: "done", ipaError: null, ipaClaimedAt: null, ipaResult: result.sealed, rev: nextRev }).where(eq(t.id, id));
+  await audioBucket().delete(ipaInputKey(id)).catch(() => {});
   await audit(row.userId, "transcribe", { recordId: id });
   return true;
 }

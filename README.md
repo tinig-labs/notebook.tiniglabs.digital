@@ -34,7 +34,7 @@ This is the source for [notebook.tiniglabs.digital](https://notebook.tiniglabs.d
 
 An SLP records a patient saying a word or sentence from their own target list. A phoneme model ([POWSM-CTC](https://huggingface.co/espnet/powsm_ctc)) drafts the IPA. The notebook lines it up against the ideal IPA sound by sound, marks each error as a substitution, omission, distortion or addition, and suggests the phonological process. The SLP corrects the patient's IPA in place, adds notes, and follows each target's percent consonants correct over time.
 
-It's an installable app for Android, iPhone, iPad and computers. It works offline and syncs between devices. Patient data is encrypted on the device before it's stored or synced, without a passphrase to remember.
+It's an installable app for Android, iPhone, iPad and computers. It works offline and syncs between devices. Patient data is end-to-end encrypted: it's encrypted on the device before it's stored or synced, with a key that only the user's own devices hold. New devices are approved from an existing one; a recovery key covers losing them all. Clips sent for IPA are sealed so only the model service can open them.
 
 The notebook is in closed beta for practising SLPs. Request access on [the home page](https://notebook.tiniglabs.digital/#request). The open speech corpus is a separate repository, [collect.tiniglabs.digital](https://github.com/tinig-labs/collect.tiniglabs.digital).
 

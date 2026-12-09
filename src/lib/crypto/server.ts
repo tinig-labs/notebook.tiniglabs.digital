@@ -4,11 +4,12 @@ import { db, schema } from "@/db";
 import { fromB64, toB64 } from "./aead";
 
 /**
- * Envelope encryption. Each user has a random AES-256 data key (DEK). It is stored only wrapped
- * with AES-KW under the master key NOTEBOOK_KEK (a Worker secret), so a database leak alone
- * reveals nothing. To rotate: add NOTEBOOK_KEK_V2, bump KEK_VERSION, and rewrap rows lazily.
+ * Pre-E2EE keys only. Before end-to-end encryption each user had a data key wrapped (AES-KW)
+ * under NOTEBOOK_KEK. It is handed to that user's device once, so the device can re-encrypt
+ * everything under a new key that the server never sees; the server copy is then deleted
+ * (POST /api/keys). New users never get a server-held key. Delete this file, the
+ * NOTEBOOK_KEK secret and user_keys.wrapped_dek once no row has wrapped_dek set.
  */
-const KEK_VERSION = 1;
 
 function kekSecret(version: number) {
   const v = version === 1 ? process.env.NOTEBOOK_KEK : process.env[`NOTEBOOK_KEK_V${version}`];
@@ -18,38 +19,11 @@ function kekSecret(version: number) {
   return raw;
 }
 
-const kekCache = new Map<number, Promise<CryptoKey>>();
-function kek(version: number) {
-  let k = kekCache.get(version);
-  if (!k) {
-    k = crypto.subtle.importKey("raw", kekSecret(version), "AES-KW", false, ["wrapKey", "unwrapKey"]);
-    kekCache.set(version, k);
-  }
-  return k;
-}
-
-async function unwrap(wrapped: string, version: number) {
-  return crypto.subtle.unwrapKey("raw", fromB64(wrapped), await kek(version), "AES-KW", "AES-GCM", true, ["encrypt", "decrypt"]);
-}
-
-/** The user's DEK, created on first use. Extractable so it can be handed to the user's own devices. */
-export async function userDek(userId: string): Promise<CryptoKey> {
+/** The legacy key as base64, or null when the user has none or has already moved to E2EE. */
+export async function legacyKeyFor(userId: string): Promise<string | null> {
   const [row] = await db().select().from(schema.userKeys).where(eq(schema.userKeys.userId, userId)).limit(1);
-  if (row) return unwrap(row.wrappedDek, row.kekVersion);
-
-  const dek = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  const wrapped = toB64(new Uint8Array(await crypto.subtle.wrapKey("raw", dek, await kek(KEK_VERSION), "AES-KW")));
-  const [created] = await db()
-    .insert(schema.userKeys)
-    .values({ userId, wrappedDek: wrapped, kekVersion: KEK_VERSION })
-    .onConflictDoNothing()
-    .returning();
-  if (created) return dek;
-  // Lost a race with another device: use the stored key.
-  const [existing] = await db().select().from(schema.userKeys).where(eq(schema.userKeys.userId, userId)).limit(1);
-  return unwrap(existing.wrappedDek, existing.kekVersion);
-}
-
-export async function exportDek(dek: CryptoKey) {
+  if (!row || row.keyId || !row.wrappedDek || !row.kekVersion) return null;
+  const kek = await crypto.subtle.importKey("raw", kekSecret(row.kekVersion), "AES-KW", false, ["unwrapKey"]);
+  const dek = await crypto.subtle.unwrapKey("raw", fromB64(row.wrappedDek), kek, "AES-KW", "AES-GCM", true, ["encrypt", "decrypt"]);
   return toB64(new Uint8Array(await crypto.subtle.exportKey("raw", dek)));
 }

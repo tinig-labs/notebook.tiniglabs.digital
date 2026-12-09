@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { BookOpen, CloudAlert, CloudCheck, LoaderCircle, LogIn, Mic, RefreshCw, Settings, Users, WifiOff } from "lucide-react";
+import { BookOpen, CloudAlert, CloudCheck, LoaderCircle, LogIn, Mic, RefreshCw, Settings, ShieldCheck, Users, WifiOff } from "lucide-react";
 import { Wordmark } from "./brand";
 import { useBoot } from "@/lib/local/boot";
 import { syncNow, useSyncStatus } from "@/lib/local/sync";
 import { ButtonLink, EmptyState } from "./ui";
+import { PairScreen, SetupScreen } from "./unlock";
 import { SiteFooter } from "./site-footer";
 import { FOOTER_LINKS } from "@/lib/constants";
 
@@ -27,6 +28,18 @@ function SyncBadge() {
     error: { icon: CloudAlert, text: "Sync failed", cls: "text-danger" },
     "signed-out": { icon: LogIn, text: "Sign in to sync", cls: "text-danger" },
   }[s.state];
+  if (s.rekey && s.state !== "signed-out" && s.state !== "error") {
+    const { done, total } = s.rekey;
+    return (
+      <span
+        className="flex h-9 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold text-accent"
+        title="Re-encrypting your notebook with the key only your devices have"
+        aria-live="polite"
+      >
+        <ShieldCheck size={16} aria-hidden="true" /> Securing {total ? `${done}/${total}` : "…"}
+      </span>
+    );
+  }
   const Icon = map.icon;
   if (s.state === "signed-out")
     return (
@@ -63,6 +76,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
       </div>
     );
+  else if (boot.phase === "needs-setup") body = <SetupScreen me={boot.me} migrating={boot.migrating} />;
+  else if (boot.phase === "needs-pairing") body = <PairScreen me={boot.me} keyId={boot.keyId} />;
   else if (boot.phase === "needs-network")
     body = (
       <EmptyState icon={<WifiOff aria-hidden="true" />} title="Connect once to set up">

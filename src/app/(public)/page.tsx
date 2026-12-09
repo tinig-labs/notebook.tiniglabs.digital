@@ -16,7 +16,7 @@ const FEATURES = [
   { icon: AudioLines, title: "IPA transcription", text: "Phonetic transcription you can review and correct." },
   { icon: WifiOff, title: "Works offline", text: "Record anywhere. It syncs when you're back online." },
   { icon: RefreshCw, title: "Every device", text: "Android, iPhone, iPad and computer, always in sync." },
-  { icon: ShieldCheck, title: "Encrypted", text: "Encrypted on your device. No passphrase to remember." },
+  { icon: ShieldCheck, title: "End-to-end encrypted", text: "Only your devices hold the key. Not even we can open your notebook." },
   { icon: Download, title: "Yours to keep", text: "Export audio and notes any time." },
 ];
 

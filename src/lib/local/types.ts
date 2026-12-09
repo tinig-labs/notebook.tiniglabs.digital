@@ -25,6 +25,8 @@ export type Recording = {
   ipaEdited?: string; // the patient's IPA as reviewed by the SLP (bottom row of the tiles)
   ipaModelSeen?: string; // the model IPA when the SLP last reviewed, to spot a newer one
   review?: Review;
+  /** Open transcription request: the key Modal's sealed answer opens with (src/lib/crypto/e2ee.ts). */
+  ipaJob?: { respKey: string; at: number };
 };
 
 /** The SLP's corrections and notes on the automatic comparison. The comparison itself is recomputed. */
@@ -66,6 +68,8 @@ export type LocalRow = {
   dirty: 0 | 1;
   audioUploaded?: boolean;
   ipaStatus?: "none" | "queued" | "done" | "failed";
+  /** Modal's answer, sealed; a device turns it into the transcript record. */
+  ipaResult?: string | null;
 };
 
 export type Item<K extends Kind = Kind> = {

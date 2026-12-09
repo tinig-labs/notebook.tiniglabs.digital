@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, HardDrive, LogOut, MonitorSmartphone, ShieldCheck, Smartphone, Trash2, UserRound } from "lucide-react";
-import { Button, Card, Field, Input } from "@/components/ui";
+import { Download, HardDrive, KeyRound, LogOut, MonitorSmartphone, Plus, ShieldCheck, Smartphone, Trash2, UserRound } from "lucide-react";
+import { Button, ButtonLink, Card, Field, Input } from "@/components/ui";
 import { FormError } from "@/components/auth/auth-shell";
+import { RecoveryKeyPanel } from "@/components/unlock";
 import { authClient } from "@/lib/auth/client";
-import { loadMe, type Me } from "@/lib/local/keys";
+import { newRecoveryKey, wrapForRecovery } from "@/lib/crypto/e2ee";
+import { loadKey, loadKeyId, loadMe, type Me } from "@/lib/local/keys";
 import { signOutEverywhereLocal } from "@/lib/local/boot";
 import { exportZip } from "@/lib/local/export";
 import { api, useSyncStatus } from "@/lib/local/sync";
@@ -24,6 +26,72 @@ function Section({ icon: Icon, title, children }: { icon: typeof Download; title
       </h2>
       {children}
     </Card>
+  );
+}
+
+/** Replaces the recovery key. The notebook key stays the same; the old recovery key stops working. */
+function RecoveryKeySection({ me }: { me: Me | null }) {
+  const [recovery, setRecovery] = useState<Uint8Array | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    if (!recovery || !me) return;
+    setState("busy");
+    setError(null);
+    try {
+      const [key, keyId] = await Promise.all([loadKey(), loadKeyId()]);
+      if (!key || !keyId) throw new Error("This device doesn't have the notebook key.");
+      const recoveryWrapped = await wrapForRecovery(key, recovery, me.id);
+      await api("/api/keys", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keyId, recoveryWrapped, previousKeyId: keyId }) });
+      setRecovery(null);
+      setState("done");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't save. Check that you're online.");
+      setState("idle");
+    }
+  }
+
+  return (
+    <Section icon={KeyRound} title="Recovery key">
+      <p className="text-sm text-muted">
+        Opens your notebook if you lose every signed-in device. We don&apos;t have a copy. Lost it? Make a new one; the old one stops working.
+      </p>
+      {recovery && me ? (
+        <>
+          <RecoveryKeyPanel recovery={recovery} email={me.email} onSaved={setSaved} />
+          <FormError message={error} />
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={!saved || state === "busy"} onClick={() => void save()}>
+              {state === "busy" ? "Saving…" : "Use this recovery key"}
+            </Button>
+            <Button variant="ghost" onClick={() => setRecovery(null)}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          {state === "done" && (
+            <p role="status" className="text-sm text-accent">
+              New recovery key saved.
+            </p>
+          )}
+          <Button
+            variant="secondary"
+            disabled={!me}
+            onClick={() => {
+              setSaved(false);
+              setState("idle");
+              setRecovery(newRecoveryKey());
+            }}
+          >
+            <KeyRound size={16} aria-hidden="true" /> Make a new recovery key
+          </Button>
+        </>
+      )}
+    </Section>
   );
 }
 
@@ -126,6 +194,9 @@ export default function SettingsPage() {
       </Section>
 
       <Section icon={MonitorSmartphone} title="Devices">
+        <ButtonLink href="/app/pair" variant="secondary">
+          <Plus size={16} aria-hidden="true" /> Add a device
+        </ButtonLink>
         {devices === null ? (
           <p className="text-sm text-muted">Connect to see your devices.</p>
         ) : (
@@ -150,6 +221,8 @@ export default function SettingsPage() {
         )}
       </Section>
 
+      <RecoveryKeySection me={me} />
+
       <Section icon={HardDrive} title="On this device">
         {storage && (
           <p className="text-sm text-muted">
@@ -159,7 +232,7 @@ export default function SettingsPage() {
         )}
         <p className="flex items-start gap-2 text-sm text-muted">
           <ShieldCheck size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-          Everything here is encrypted with a key this device can use but can&apos;t export.
+          End-to-end encrypted: your notebook key exists only on your devices. Our servers store ciphertext they can&apos;t open.
         </p>
       </Section>
 
