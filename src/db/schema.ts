@@ -3,7 +3,8 @@ import { bigserial, boolean, index, integer, pgEnum, pgTable, text, timestamp, u
 
 /**
  * The server is an encrypted store. Patient names, notes, labels and transcriptions live in
- * `records.data` as AES-256-GCM ciphertext; only structural fields needed for sync are plaintext.
+ * `records.data` as AES-256-GCM ciphertext under a key only the user's devices hold (end-to-end);
+ * only structural fields needed for sync are plaintext.
  * Users themselves live in Neon Auth's `neon_auth` schema.
  */
 
@@ -32,13 +33,42 @@ export const accessRequests = pgTable(
   (t) => [index("access_requests_status_idx").on(t.status, t.createdAt)],
 );
 
-/** Per-user data key, wrapped (AES-KW) by the NOTEBOOK_KEK Worker secret. */
+/**
+ * Per-user key state. End-to-end: the notebook key lives only on the user's devices. The server
+ * keeps its public fingerprint (`keyId`) and a copy wrapped under the user's recovery key, which
+ * it can't open. `wrappedDek` is the pre-E2EE server-held key (AES-KW under NOTEBOOK_KEK), kept
+ * only until that user's devices have re-encrypted everything, then set to null.
+ */
 export const userKeys = pgTable("user_keys", {
   userId: text("user_id").primaryKey(),
-  wrappedDek: text("wrapped_dek").notNull(), // base64
-  kekVersion: integer("kek_version").notNull(),
+  wrappedDek: text("wrapped_dek"), // base64; legacy, null once migrated
+  kekVersion: integer("kek_version"),
+  keyId: text("key_id"), // hex fingerprint of the notebook key; null until E2EE is set up
+  recoveryWrapped: text("recovery_wrapped"), // base64(iv || AES-GCM(raw key)) under the recovery key
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * A new device asking an existing one for the notebook key. Public keys and the wrapped key only;
+ * the code the user carries between the screens (pairing id + fingerprint) lets the existing
+ * device check that the public key here is really the new device's. Rows live 10 minutes.
+ */
+export const pairings = pgTable(
+  "pairings",
+  {
+    id: text("id").primaryKey(), // 8 base32 chars
+    userId: text("user_id").notNull(),
+    deviceId: text("device_id").notNull(), // the new device
+    devicePub: text("device_pub").notNull(), // base64 raw P-256 public key
+    ephPub: text("eph_pub"),
+    wrapped: text("wrapped"),
+    approvedBy: text("approved_by"), // device id
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [index("pairings_user_idx").on(t.userId)],
+);
 
 export const records = pgTable(
   "records",
@@ -60,6 +90,9 @@ export const records = pgTable(
     ipaError: text("ipa_error"),
     // Set while a Worker is transcribing, so the cron and a user's request don't run it twice.
     ipaClaimedAt: timestamp("ipa_claimed_at", { withTimezone: true }),
+    // Modal's answer, sealed to a key only the user's devices hold. Cleared when a device has
+    // turned it into a transcript record.
+    ipaResult: text("ipa_result"),
   },
   (t) => [
     index("records_user_rev_idx").on(t.userId, t.rev),
@@ -91,6 +124,9 @@ export const auditActions = [
   "access_approve",
   "access_deny",
   "access_revoke",
+  "key_setup",
+  "key_recover",
+  "device_pair",
 ] as const;
 export type AuditAction = (typeof auditActions)[number];
 

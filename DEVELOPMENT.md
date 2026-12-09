@@ -9,9 +9,22 @@ npm run dev                       # http://localhost:3000
 npm run preview                   # full Workers build + service worker, via wrangler
 ```
 
-`NOTEBOOK_KEK`: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
-Use a different KEK for dev and production. **Losing the production KEK makes all data unreadable**:
-store a copy in the password manager / offline, never in the repo.
+### Encryption model
+
+End-to-end: the notebook key is made on a user's first device and never reaches the server
+(`src/lib/crypto/e2ee.ts`). The server keeps its fingerprint (`user_keys.key_id`) and a copy
+wrapped under the user's recovery key, which it can't open. New devices get the key from an
+existing device (`/app/pair`, ECDH with a code that pins the new device's public key). Writes from a
+device with an outdated key are refused (`KEY_CHANGED`). Transcription clips are sealed on the
+device to the Modal worker's public key (`MODAL_SEAL_PUBLIC_KEY` in `src/lib/constants.ts`; the
+private half is the Modal secret `SEAL_PRIVATE_KEY`, made with `python modal/gen_seal_key.py`), and
+Modal seals the IPA back to a key kept inside the encrypted recording.
+
+`NOTEBOOK_KEK` is only for accounts from before end-to-end encryption: `/api/keys` hands their old
+key to a device once, the device re-encrypts everything under a new key, and the server copy is
+deleted. Once `select count(*) from user_keys where wrapped_dek is not null` is 0, delete the
+secret, `src/lib/crypto/server.ts` and the `wrapped_dek`/`kek_version` columns. Until then keep it as before
+(different for dev and production, a copy offline, never in the repo).
 
 ## First-time infrastructure
 
@@ -47,8 +60,13 @@ Migrations are not run by CI: run `npm run db:migrate` before the deploy that ne
 
 ## Security procedures (Data Privacy Act, NPC Circulars 16-01 and 16-03)
 
-- **Access**: only the maintainer holds Cloudflare, Neon and Modal access, with 2FA. The KEK is a Worker secret.
-- **Key rotation**: add `NOTEBOOK_KEK_V2`, bump `KEK_VERSION` in `src/lib/crypto/server.ts`, rewrap `user_keys`.
+- **Access**: only the maintainer holds Cloudflare, Neon and Modal access, with 2FA. None of these
+  hold users' notebook keys. `SEAL_PRIVATE_KEY` (Modal secret) opens clips in transit to the model:
+  treat it like a production secret.
+- **Transcription key rotation**: run `python modal/gen_seal_key.py`, update the Modal secret and
+  `MODAL_SEAL_PUBLIC_KEY`, deploy both. Clips sealed to the old key fail and can be re-requested.
+- **Lost recovery key and every device**: the notebook can't be opened by anyone. To let the user
+  start again empty, delete their `records`, R2 objects and `user_keys` row (the account itself stays).
 - **Lost device**: the user signs it out in Settings → Devices; its local copy is wiped on next connect.
   Revoking beta access (`/admin`) blocks every request at once.
 - **Breach**: contain (rotate secrets, revoke sessions), assess within 24 h, notify the NPC and affected

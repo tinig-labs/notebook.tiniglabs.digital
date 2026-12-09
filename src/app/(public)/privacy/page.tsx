@@ -23,19 +23,19 @@ const DATA = [
     what: "Patient details, notes, labels",
     when: "You add them",
     why: "To organise your caseload",
-    kept: "Until you or your patient ask to delete them. Encrypted; we can't browse them",
+    kept: "Until you or your patient ask to delete them. End-to-end encrypted; we can't open them",
   },
   {
     what: "Patient voice recordings",
     when: "You record or import audio",
     why: "To review speech and track progress",
-    kept: "Until deleted. Encrypted on your device before upload",
+    kept: "Until deleted. End-to-end encrypted on your device before upload",
   },
   {
     what: "IPA transcriptions",
     when: "You tap Transcribe",
     why: "To suggest a phonetic transcription",
-    kept: "With the recording. Audio is processed in memory and not kept by the model",
+    kept: "With the recording, end-to-end encrypted. Only the model sees the audio, in memory, and keeps nothing",
   },
   {
     what: "Device list and security log",
@@ -75,16 +75,29 @@ export default function PrivacyPage() {
 
       <Section id="security" title="How it’s protected">
         <List>
-          <li>Everything is encrypted with AES-256-GCM on your device, before it is stored or synced.</li>
-          <li>Each account has its own data key, kept wrapped by a master key held in Cloudflare&apos;s secret store.</li>
+          <li>
+            End-to-end encrypted: everything is encrypted with AES-256-GCM on your device, before it is stored or
+            synced, with a notebook key that exists only on your devices. We never have it.
+          </li>
+          <li>
+            A new device gets the key from one of your signed-in devices, which you approve with a code. If you lose
+            every device, your recovery key (shown once, when you set up) is the only way back in. We can&apos;t reset it.
+          </li>
           <li>Our database and file storage hold only ciphertext. Audio is never public and has no shareable link.</li>
           <li>All traffic uses HTTPS (TLS). Sign-in uses one-time email codes; there are no passwords to leak.</li>
           <li>Only approved beta users can sign in. You can sign out lost devices, which wipes their local copy.</li>
           <li>Access, exports, transcriptions and deletions are logged, without patient content.</li>
         </List>
         <P>
-          Because the keys are managed for you, you never need a passphrase. It also means our systems can decrypt
-          audio when you ask for a transcription. That happens in memory only, and staff don&apos;t access patient data.
+          When you ask for a transcription, your device seals that clip so that only the IPA model service can open
+          it. Our servers pass it along without being able to read it. The model opens it in memory, sends the IPA
+          back sealed so only your devices can read it, and keeps nothing.
+        </P>
+        <P>
+          What our servers can still see: that you have patients, recordings and labels (not what they say), which
+          recording belongs to which patient, when things changed, audio file sizes, transcription status, and your
+          devices&apos; browser and operating system. The app&apos;s code is served by us, so you rely on us to serve
+          honest code; it is open source so anyone can check it.
         </P>
       </Section>
 
@@ -92,7 +105,10 @@ export default function PrivacyPage() {
         <List>
           <li>Cloudflare runs the app and stores encrypted audio (Workers, R2, Asia-Pacific).</li>
           <li>Neon stores encrypted records and sign-in accounts in Singapore (AWS ap-southeast-1).</li>
-          <li>Modal runs the IPA model in the United States. It receives audio over TLS, keeps nothing, and logs no audio.</li>
+          <li>
+            Modal runs the IPA model in the United States. It receives only the clips you send for transcription,
+            sealed to the model, opens them in memory, keeps nothing, and logs no audio.
+          </li>
           <li>Microsoft Azure Communication Services sends sign-in and access emails.</li>
         </List>
         <P>
@@ -105,7 +121,7 @@ export default function PrivacyPage() {
         <List>
           <li>See, correct or delete any record in the app at any time.</li>
           <li>Export everything (audio, IPA, notes) as a ZIP from Settings, even offline.</li>
-          <li>Delete your account: we erase audio, records and keys. Without the key, backups can&apos;t be read.</li>
+          <li>Delete your account: we erase audio, records and key data. We never had your key, so backups can&apos;t be read.</li>
         </List>
         <P>
           Patients or guardians should contact their SLP first. You can also reach our data protection officer at{" "}

@@ -4,7 +4,9 @@
 IPA phone recognition for tinig labs notebook (patient recordings), served on Modal.
 
 Forked from collect.tiniglabs.digital's modal/phonemes.py, with privacy changes:
-  * audio arrives in the request body (TLS) instead of by public URL;
+  * audio arrives in the request body (TLS) instead of by public URL, sealed on the user's device
+    to this worker's public key: the notebook's servers forward it but can't open it;
+  * the result goes back sealed to a key only the user's devices hold (see "Sealing" below);
   * nothing is written to disk, logged or kept after the response;
   * clips up to ~2 minutes are split on pauses into <= 20 s windows, the fixed length the
     model was trained on, and IPA is returned per window with timestamps.
@@ -15,17 +17,29 @@ task <pr>, language-agnostic prompt <unk>). The weights are third-party and lice
 
 Contract (must match src/lib/modal.ts and src/app/api/ipa-callback):
     POST https://<workspace>--<app name>-api.modal.run/jobs
-    Authorization: Bearer <PHONEMES_TOKEN>, X-Job-Id: <recording id>
-    Content-Type: audio/wav            (raw WAV bytes; any sample rate, mono or stereo)
+    Authorization: Bearer <PHONEMES_TOKEN>, X-Job-Id: <recording id>,
+    X-Eph-Pub: <device's ephemeral P-256 public key, raw, base64>
+    Body: iv(12) || AES-256-GCM(WAV bytes), AAD "ipa-req:<recording id>"
  -> { "accepted": true }               (returns at once; the GPU may still be starting)
  Later, Modal POSTs to CALLBACK_URL with the same bearer token:
-    { "job_id", "model": "espnet/powsm_ctc@<commit>", "ipa": "<windows joined with ' | '>",
-      "segments": [{ "start": 0.0, "end": 3.2, "ipa": "..." }] }   or   { "job_id", "error" }
+    { "job_id", "sealed": base64(iv || AES-256-GCM(json), AAD "ipa-resp:<recording id>") }
+    where json = { "model": "espnet/powsm_ctc@<commit>", "ipa": "<windows joined with ' | '>",
+                   "segments": [{ "start": 0.0, "end": 3.2, "ipa": "..." }] }
+    or { "job_id", "error" } (short, never content)
  Why: a Worker's background work is cut off after 30 s, and a cold GPU start takes longer.
+
+Sealing (must match src/lib/crypto/e2ee.ts, sealForTranscription / openTranscription):
+    shared   = ECDH(SEAL_PRIVATE_KEY, X-Eph-Pub)                  P-256
+    req key  = HKDF-SHA256(shared, salt = X-Eph-Pub raw, info = "tinig-ipa-req"),  32 bytes
+    resp key = HKDF-SHA256(shared, salt = X-Eph-Pub raw, info = "tinig-ipa-resp"), 32 bytes
+ The public half of SEAL_PRIVATE_KEY is committed in the app (MODAL_SEAL_PUBLIC_KEY in
+ src/lib/constants.ts), so the notebook's servers can't swap in a key of their own.
 
 App tinig-notebook-phonemes, posting results to https://notebook.tiniglabs.digital.
 
-Setup:    modal secret create tinig-notebook-phonemes PHONEMES_TOKEN=<long random string>
+Setup:    python modal/gen_seal_key.py   (prints SEAL_PRIVATE_KEY and the app's public key)
+          modal secret create tinig-notebook-phonemes PHONEMES_TOKEN=<long random string> \
+            SEAL_PRIVATE_KEY="<PEM from gen_seal_key.py>"
 Deploy:   merging to main deploys it (.github/workflows/deploy-modal.yml), or by hand:
           npm run deploy:modal
 Try one:  modal run modal/notebook_phonemes.py --wav path/to/clip.wav
@@ -58,6 +72,49 @@ MODEL_FILES = ["meta.yaml", "data/token_list/**", "exp/**/*.npz", f"{MODEL_DIR}/
 PHONE = re.compile(r"^/(.+)/$")  # POWSM writes each phone as its own token, e.g. /pʰ/
 
 
+# ---- Sealing (end-to-end: only the user's devices and this worker see audio and IPA) ----------
+
+
+def _seal_keys(private_pem: str, eph_pub: bytes) -> tuple[bytes, bytes]:
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+    priv = serialization.load_pem_private_key(private_pem.encode(), password=None)
+    if not isinstance(priv, ec.EllipticCurvePrivateKey) or priv.curve.name != "secp256r1":
+        raise ValueError("SEAL_PRIVATE_KEY must be a P-256 key")
+    peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), eph_pub)
+    shared = priv.exchange(ec.ECDH(), peer)
+
+    def derive(info: bytes) -> bytes:
+        return HKDF(algorithm=hashes.SHA256(), length=32, salt=eph_pub, info=info).derive(shared)
+
+    return derive(b"tinig-ipa-req"), derive(b"tinig-ipa-resp")
+
+
+def open_request(private_pem: str, eph_pub_b64: str, job_id: str, sealed: bytes) -> tuple[bytes, bytes]:
+    """Returns (WAV bytes, response key). Raises if the clip wasn't sealed to this worker."""
+    import base64
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    req_key, resp_key = _seal_keys(private_pem, base64.b64decode(eph_pub_b64))
+    wav = AESGCM(req_key).decrypt(sealed[:12], sealed[12:], f"ipa-req:{job_id}".encode())
+    return wav, resp_key
+
+
+def seal_response(resp_key: bytes, job_id: str, result: dict) -> str:
+    import base64
+    import json
+    import os
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    iv = os.urandom(12)
+    ct = AESGCM(resp_key).encrypt(iv, json.dumps(result).encode(), f"ipa-resp:{job_id}".encode())
+    return base64.b64encode(iv + ct).decode()
+
+
 def download_model() -> str:
     from huggingface_hub import snapshot_download
 
@@ -82,6 +139,7 @@ image = (
         "numpy>=2,<2.4",
         "fastapi[standard]",
         "httpx",
+        "cryptography>=44",
     )
     .env({"HF_HOME": "/models/hf"})
     .run_function(download_model)
@@ -114,7 +172,7 @@ def split_on_pauses(mono, sr: int) -> list[tuple[int, int]]:
 
 @app.cls(
     gpu="T4",
-    secrets=[modal.Secret.from_name(SECRET_NAME)],  # provides PHONEMES_TOKEN
+    secrets=[modal.Secret.from_name(SECRET_NAME)],  # provides PHONEMES_TOKEN and SEAL_PRIVATE_KEY
     # Billed while idle, so keep it short: a container that does scale down comes back from the
     # memory snapshot below in a few seconds, faster than the old full cold start (3-33 s).
     scaledown_window=45,
@@ -188,21 +246,24 @@ class Phonemes:
         return self._transcribe(data)
 
     @modal.method()
-    def run_job(self, data: bytes, job_id: str) -> None:
-        """Background job: transcribe, then send the result to the notebook. Nothing is kept."""
+    def run_job(self, sealed: bytes, job_id: str, eph_pub: str) -> None:
+        """Background job: open the sealed clip, transcribe, seal the result back to the user's
+        devices and send it to the notebook. Nothing is kept."""
         import os
         import time
 
         import httpx
 
+        wav = None
         try:
-            body = {"job_id": job_id, **self._transcribe(data)}
+            wav, resp_key = open_request(os.environ["SEAL_PRIVATE_KEY"], eph_pub, job_id, sealed)
+            body = {"job_id": job_id, "sealed": seal_response(resp_key, job_id, self._transcribe(wav))}
         except ValueError as e:
             body = {"job_id": job_id, "error": str(e)[:200]}
         except Exception:
             body = {"job_id": job_id, "error": "transcription failed"}
         finally:
-            del data
+            del sealed, wav
         headers = {"authorization": f"Bearer {os.environ['PHONEMES_TOKEN']}"}
         for wait in (0, 2, 5, 15):
             time.sleep(wait)
@@ -215,7 +276,7 @@ class Phonemes:
 
 
 # Small CPU-only front door: starts in about a second, so the Worker never waits for the GPU to boot.
-web_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi[standard]")
+web_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi[standard]", "cryptography>=44")
 
 
 @app.function(image=web_image, secrets=[modal.Secret.from_name(SECRET_NAME)], scaledown_window=60)
@@ -241,13 +302,20 @@ def api():
         return data
 
     @web.post("/jobs")
-    async def jobs(request: Request, authorization: str | None = Header(default=None), x_job_id: str | None = Header(default=None)):
-        """Accepts a job and returns at once; the result arrives later at CALLBACK_URL."""
+    async def jobs(
+        request: Request,
+        authorization: str | None = Header(default=None),
+        x_job_id: str | None = Header(default=None),
+        x_eph_pub: str | None = Header(default=None),
+    ):
+        """Accepts a sealed job and returns at once; the sealed result arrives later at CALLBACK_URL."""
         check(authorization)
         if not x_job_id or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", x_job_id):
             raise HTTPException(status_code=400, detail="bad job id")
+        if not x_eph_pub or not re.fullmatch(r"[A-Za-z0-9+/]{86}==", x_eph_pub):
+            raise HTTPException(status_code=400, detail="sealed jobs only")
         data = await read(request)
-        await Phonemes().run_job.spawn.aio(data, x_job_id)
+        await Phonemes().run_job.spawn.aio(data, x_job_id, x_eph_pub)
         return {"accepted": True}
 
     @web.post("/transcribe")

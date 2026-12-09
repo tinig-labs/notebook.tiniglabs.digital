@@ -5,12 +5,15 @@ import { ldb } from "./db";
 import type { Item, Kind, LocalRow, Payload } from "./types";
 
 /**
- * The decrypted working set lives only in memory. IndexedDB holds ciphertext, so a copied
- * browser profile shows nothing without the (non-extractable) key. Writes encrypt, persist,
- * mark the row dirty for sync, then notify subscribers.
+ * The decrypted working set lives only in memory. IndexedDB and the server hold ciphertext under
+ * the notebook key, which only the user's devices have. Writes encrypt, persist, mark the row
+ * dirty for sync, then notify subscribers. Rows still under the previous key (`legacy`: before
+ * end-to-end encryption, or before a key change) are read with it until ./rekey.ts has
+ * re-encrypted them.
  */
 
 let key: CryptoKey | null = null;
+let legacy: CryptoKey | null = null;
 const items = new Map<string, Item>();
 let version = 0;
 const listeners = new Set<() => void>();
@@ -33,10 +36,29 @@ function requireKey() {
   return key;
 }
 
+/** Opens with the current key, or the previous one if there is one. */
+async function openRow<T>(row: Pick<LocalRow, "id" | "data">): Promise<{ value: T; old: boolean }> {
+  try {
+    return { value: await openJson<T>(requireKey(), row.data, aadRecord(row.id)), old: false };
+  } catch (e) {
+    if (!legacy) throw e;
+    return { value: await openJson<T>(legacy, row.data, aadRecord(row.id)), old: true };
+  }
+}
+
+async function openAudio(id: string, packed: Uint8Array) {
+  try {
+    return { plain: await open(requireKey(), packed, aadAudio(id)), old: false };
+  } catch (e) {
+    if (!legacy) throw e;
+    return { plain: await open(legacy, packed, aadAudio(id)), old: true };
+  }
+}
+
 async function decryptRow(row: LocalRow): Promise<Item | null> {
   if (row.deleted || !row.data) return null;
   try {
-    const value = await openJson<Payload[Kind]>(requireKey(), row.data, aadRecord(row.id));
+    const { value } = await openRow<Payload[Kind]>(row);
     return {
       id: row.id,
       kind: row.kind,
@@ -53,8 +75,9 @@ async function decryptRow(row: LocalRow): Promise<Item | null> {
   }
 }
 
-export async function initStore(k: CryptoKey) {
+export async function initStore(k: CryptoKey, previous: CryptoKey | null = null) {
   key = k;
+  legacy = previous;
   items.clear();
   const rows = await ldb().records.toArray();
   const decrypted = await Promise.all(rows.map(decryptRow));
@@ -64,13 +87,14 @@ export async function initStore(k: CryptoKey) {
 
 export function lockStore() {
   key = null;
+  legacy = null;
   items.clear();
   notify();
 }
 
 export const newId = () => crypto.randomUUID();
 
-export async function put<K extends Exclude<Kind, "transcript">>(kind: K, id: string, value: Payload[K], parentId: string | null = null) {
+export async function put<K extends Kind>(kind: K, id: string, value: Payload[K], parentId: string | null = null) {
   const data = await sealJson(requireKey(), value, aadRecord(id));
   const prev = await ldb().records.get(id);
   const row: LocalRow = {
@@ -84,6 +108,7 @@ export async function put<K extends Exclude<Kind, "transcript">>(kind: K, id: st
     dirty: 1,
     audioUploaded: prev?.audioUploaded,
     ipaStatus: prev?.ipaStatus,
+    ipaResult: prev?.ipaResult,
   };
   await ldb().records.put(row);
   items.set(id, { id, kind, parentId, updatedAt: row.updatedAt, value, dirty: true, audioUploaded: row.audioUploaded, ipaStatus: row.ipaStatus });
@@ -119,7 +144,7 @@ export async function applyRemote(rows: (Omit<LocalRow, "dirty">)[]) {
   for (const r of rows) {
     const local = await ldb().records.get(r.id);
     if (local?.dirty && local.updatedAt > r.updatedAt && !r.deleted) {
-      await ldb().records.update(r.id, { rev: r.rev, audioUploaded: r.audioUploaded, ipaStatus: r.ipaStatus });
+      await ldb().records.update(r.id, { rev: r.rev, audioUploaded: r.audioUploaded, ipaStatus: r.ipaStatus, ipaResult: r.ipaResult });
       const it = items.get(r.id);
       if (it) items.set(r.id, { ...it, audioUploaded: r.audioUploaded, ipaStatus: r.ipaStatus });
       continue;
@@ -172,7 +197,7 @@ export async function audioBlob(id: string, fetcher: (id: string) => Promise<Blo
     row = { id, data: enc, uploaded: 1 };
     await ldb().audio.put(row);
   }
-  const plain = await open(requireKey(), new Uint8Array(await row.data.arrayBuffer()), aadAudio(id));
+  const { plain } = await openAudio(id, new Uint8Array(await row.data.arrayBuffer()));
   return new Blob([plain], { type: "audio/wav" });
 }
 
@@ -187,6 +212,61 @@ export async function audioUrl(id: string, fetcher: (id: string) => Promise<Blob
 }
 
 export const hasLocalAudio = async (id: string) => !!(await ldb().audio.get(id));
+
+// ---- Re-encryption under the current key (./rekey.ts) ------------------------------------------
+
+export const hasLegacyKey = () => !!legacy;
+
+/**
+ * Re-seals every local row still under the previous key and marks it for upload. Returns how
+ * many rows can't be opened with either key (0 = done).
+ */
+export async function reencryptRows() {
+  const k = requireKey();
+  let unreadable = 0;
+  const rows = await ldb().records.toArray();
+  for (const row of rows) {
+    if (row.deleted || !row.data) continue;
+    let opened;
+    try {
+      opened = await openRow<unknown>(row);
+    } catch {
+      unreadable++;
+      continue;
+    }
+    if (!opened.old) continue;
+    const data = await sealJson(k, opened.value, aadRecord(row.id));
+    // A newer timestamp, so the server takes it; only just newer, so a real edit elsewhere still wins.
+    await ldb().records.update(row.id, { data, dirty: 1, updatedAt: row.updatedAt + 1 });
+  }
+  return unreadable;
+}
+
+/**
+ * Re-seals one clip if it is still under the previous key. `enc` is the stored ciphertext (from
+ * this device or downloaded). Returns false if neither key opens it.
+ */
+export async function reencryptAudio(id: string, enc: Blob) {
+  let opened;
+  try {
+    opened = await openAudio(id, new Uint8Array(await enc.arrayBuffer()));
+  } catch {
+    return false;
+  }
+  const local = await ldb().audio.get(id);
+  if (opened.old) {
+    const packed = await seal(requireKey(), opened.plain, aadAudio(id));
+    await ldb().audio.put({ id, data: new Blob([packed]), uploaded: 0 });
+  } else if (!local) {
+    await ldb().audio.put({ id, data: enc, uploaded: 1 });
+  }
+  return true;
+}
+
+/** Every key from before is gone from memory once nothing needs it. */
+export function dropLegacyKey() {
+  legacy = null;
+}
 
 // ---- Reading -----------------------------------------------------------------------------------
 

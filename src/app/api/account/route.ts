@@ -5,10 +5,11 @@ import { audioBucket } from "@/lib/cf";
 import { audit } from "@/lib/audit";
 import { clientIp } from "@/lib/cf";
 import { auth } from "@/lib/auth/server";
+import { ipaInputKey } from "@/lib/transcribe";
 
 /**
- * Deletes everything: audio, records, the wrapped key, devices, and the sign-in account.
- * Without the key, any copy left in backups is unreadable. The audit entry keeps only the id.
+ * Deletes everything: audio, records, key state, devices, and the sign-in account. The server
+ * never had the notebook key, so any copy left in backups is unreadable. The audit entry keeps only the id.
  */
 export async function DELETE(r: Request) {
   const g = await deviceUser(r);
@@ -24,9 +25,9 @@ export async function DELETE(r: Request) {
       .select({ id: t.id })
       .from(t)
       .where(and(eq(t.userId, user.id), eq(t.kind, "recording"), eq(t.audioUploaded, true)))
-      .limit(1000);
+      .limit(500);
     if (!ids.length) break;
-    await audioBucket().delete(ids.map((i) => i.id));
+    await audioBucket().delete(ids.flatMap((i) => [i.id, ipaInputKey(i.id)]));
     await db()
       .update(t)
       .set({ audioUploaded: false })
@@ -35,6 +36,7 @@ export async function DELETE(r: Request) {
   await db().delete(t).where(eq(t.userId, user.id));
   await db().delete(schema.userKeys).where(eq(schema.userKeys.userId, user.id));
   await db().delete(schema.devices).where(eq(schema.devices.userId, user.id));
+  await db().delete(schema.pairings).where(eq(schema.pairings.userId, user.id));
   await audit(user.id, "account_delete", { ip: clientIp(r) });
 
   // Neon Auth keeps users in the neon_auth schema of this database; sessions cascade.

@@ -1,0 +1,22 @@
+{
+  "_note": "Cross-language check of the transcription seal. The key pair here is a throwaway made for this test only; it is not used anywhere.",
+  "testOnlyModalPrivateKeyPem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgM2NjflfgXmbAuD1O\n+Bua0lfKl+uFoLzSLEQW57WuLpahRANCAAToufP7c6ANUu7BfzO68a97nR0eDxrZ\nQ5uGG2EDBMnDq7er1J8InIhEQW2eiz23+lt3ZR4KJWqwYR3rcXLezumE\n-----END PRIVATE KEY-----\n",
+  "modalPublicKey": "BOi58/tzoA1S7sF/M7rxr3udHR4PGtlDm4YbYQMEycOrt6vUnwiciERBbZ6LPbf6W3dlHgolarBhHetxct7O6YQ=",
+  "recordingId": "rec_vector_0001",
+  "ephPub": "BBubeITtqpVeR/0aHxklmo38AXGUXmG+qGJUp7CFvXkOyqeEu9m08JelxUT1TAEEGqIyPb36nq0drOlybFQrg8Q=",
+  "respKey": "CZaJ+sTX9nF++6ff5rI6L1TNqRXmqqxRDIO+eN+B2Uo=",
+  "sealedRequest": "H/quUM+zDf5KL/r4IEfJPV7WEOWHhfjgVkqVPQYbxfiTNk0O30cah0oFKqTvMOx0GQExoZZ1nFl0diA=",
+  "wav": "UklGRi4uLi5XQVZFZm10IHRlc3QgY2xpcCDKgyDFiw==",
+  "reply": {
+    "model": "m@1",
+    "ipa": "ʃ a ŋ",
+    "segments": [
+      {
+        "start": 0.0,
+        "end": 1.2,
+        "ipa": "ʃ a ŋ"
+      }
+    ]
+  },
+  "sealedReply": "EmrwriFfZA3frVsxHysuRxBSmEN0x9JG9Tq7Fb0fV+UXv9ZVeg4oOVjNRVW1QSAGJwBGNrHtxdJCdxnSLpIpEdCrJAxXT2kZeHnaOTN8Da+jTNknV0XveMT1GwDNUAC59mimC44hVC6GfZtQfVx9KQptBC2fmztQKjNHQqiIlnkBcP0UQ6BYNTrh"
+}

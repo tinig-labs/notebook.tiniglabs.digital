@@ -19,3 +19,13 @@ export const TURNSTILE_SITE_KEY = "0x4AAAAAAGFTbJhzvdkMlt9m";
 
 // The notebook's own pages in the shared footer, which adds Brand, GitHub, Terms and Privacy.
 export const FOOTER_LINKS = [{ label: "Contact", href: `mailto:${CONTACT_EMAIL}` }];
+
+/**
+ * Public half of the transcription key (raw P-256 point, base64). Devices seal audio to it, so
+ * only the Modal worker holding the private half (Modal secret SEAL_PRIVATE_KEY) can open a clip.
+ * Committed here, not fetched, so the server can't swap it. Make a pair with
+ * `python modal/gen_seal_key.py`; until this is set, transcription is turned off.
+ */
+export const MODAL_SEAL_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_MODAL_SEAL_PUBLIC_KEY ||
+  "BC5o4cnOkIXSe28vecY+/qAuWecvFKE1LsboBTs2XZIvyZnbExohR8LSZaq7MwmYAk7jYpZcqmqjZ3Fl9CRVIpI=";
