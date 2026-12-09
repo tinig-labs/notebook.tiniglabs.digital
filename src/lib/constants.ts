@@ -26,4 +26,6 @@ export const FOOTER_LINKS = [{ label: "Contact", href: `mailto:${CONTACT_EMAIL}`
  * Committed here, not fetched, so the server can't swap it. Make a pair with
  * `python modal/gen_seal_key.py`; until this is set, transcription is turned off.
  */
-export const MODAL_SEAL_PUBLIC_KEY = process.env.NEXT_PUBLIC_MODAL_SEAL_PUBLIC_KEY ?? "";
+export const MODAL_SEAL_PUBLIC_KEY =
+  process.env.NEXT_PUBLIC_MODAL_SEAL_PUBLIC_KEY ||
+  "BC5o4cnOkIXSe28vecY+/qAuWecvFKE1LsboBTs2XZIvyZnbExohR8LSZaq7MwmYAk7jYpZcqmqjZ3Fl9CRVIpI=";
