@@ -35,3 +35,13 @@ def test_reply_round_trip():
 def test_header_check_accepts_browser_key():
     assert EPH_PUB_RE.fullmatch(V["ephPub"])
     assert not EPH_PUB_RE.fullmatch("A" * 86 + "==")
+
+
+def test_loads_key_pasted_without_pem_headers():
+    from notebook_phonemes import _load_seal_key
+
+    pem = V["testOnlyModalPrivateKeyPem"]
+    body = " ".join(l for l in pem.strip().splitlines() if not l.startswith("-----"))
+    a = _load_seal_key(pem).private_numbers().private_value
+    assert _load_seal_key(body).private_numbers().private_value == a
+    assert _load_seal_key(pem.replace("\n", "\n")).private_numbers().private_value == a

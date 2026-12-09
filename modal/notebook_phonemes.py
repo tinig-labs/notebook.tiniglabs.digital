@@ -78,12 +78,26 @@ PHONE = re.compile(r"^/(.+)/$")  # POWSM writes each phone as its own token, e.g
 # ---- Sealing (end-to-end: only the user's devices and this worker see audio and IPA) ----------
 
 
+def _load_seal_key(private_pem: str):
+    """Load SEAL_PRIVATE_KEY. Accepts a full PEM, or just its base64 body (what survives
+    pasting the PEM into a single-line secret field: headers or line breaks lost)."""
+    import base64
+
+    from cryptography.hazmat.primitives import serialization
+
+    text = private_pem.strip().replace("\\n", "\n")  # literal \n from a single-line paste
+    if "-----BEGIN" in text:
+        return serialization.load_pem_private_key(text.encode(), password=None)
+    body = re.sub(r"\s+", "", text)
+    return serialization.load_der_private_key(base64.b64decode(body, validate=True), password=None)
+
+
 def _seal_keys(private_pem: str, eph_pub: bytes) -> tuple[bytes, bytes]:
-    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-    priv = serialization.load_pem_private_key(private_pem.encode(), password=None)
+    priv = _load_seal_key(private_pem)
     if not isinstance(priv, ec.EllipticCurvePrivateKey) or priv.curve.name != "secp256r1":
         raise ValueError("SEAL_PRIVATE_KEY must be a P-256 key")
     peer = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), eph_pub)
