@@ -141,6 +141,9 @@ export async function pairFingerprint(devicePub: Uint8Array) {
 }
 
 export const PAIR_ID = /^[0-9A-HJKMNP-TV-Z]{8}$/;
+
+/** Base64 of an uncompressed P-256 point: 65 bytes = 87 chars + one "=". */
+export const P256_PUB_B64 = /^[A-Za-z0-9+/]{87}=$/;
 /** 8 base32 characters (40 bits), short enough to type. */
 export const newPairId = () => toBase32(crypto.getRandomValues(new Uint8Array(5)));
 

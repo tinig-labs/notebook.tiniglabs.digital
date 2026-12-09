@@ -3,6 +3,7 @@ import { db, schema } from "@/db";
 import { deviceUser } from "@/lib/devices";
 import { audioBucket, rateLimit } from "@/lib/cf";
 import { MAX_AUDIO_BYTES } from "@/lib/constants";
+import { P256_PUB_B64 } from "@/lib/crypto/e2ee";
 import { ipaInputKey } from "@/lib/transcribe";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -19,7 +20,7 @@ export async function PUT(r: Request, c: Ctx) {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(id)) return Response.json({ error: "bad id" }, { status: 400 });
   if (!(await rateLimit("UPLOAD_LIMITER", user.id))) return Response.json({ error: "Slow down." }, { status: 429 });
   const ephPub = r.headers.get("x-eph-pub");
-  if (!ephPub || !/^[A-Za-z0-9+/]{86}==$/.test(ephPub)) return Response.json({ error: "bad x-eph-pub" }, { status: 400 });
+  if (!ephPub || !P256_PUB_B64.test(ephPub)) return Response.json({ error: "bad x-eph-pub" }, { status: 400 });
 
   const t = schema.records;
   const [row] = await db()
