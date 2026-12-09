@@ -13,6 +13,7 @@ import {
   newPairId,
   newRecoveryKey,
   openTranscription,
+  P256_PUB_B64,
   PAIR_ID,
   pairCode,
   pairFingerprint,
@@ -129,5 +130,18 @@ describe("transcription seal, against modal/notebook_phonemes.py", async () => {
   const v = (await import("./fixtures/ipa-seal-vector.json")).default;
   it("opens a result Python sealed (modal/test_seal.py checks the other direction)", async () => {
     expect(await openTranscription(v.respKey, v.recordingId, v.sealedReply)).toEqual(v.reply);
+  });
+});
+
+describe("public key format check", () => {
+  it("accepts real P-256 public keys as the browser sends them", async () => {
+    for (let i = 0; i < 20; i++) {
+      const pub = toB64(await exportPublic((await generateEcdhKeyPair()).publicKey));
+      expect(pub).toMatch(P256_PUB_B64);
+    }
+  });
+  it("rejects the wrong length or padding", () => {
+    expect("A".repeat(86) + "==").not.toMatch(P256_PUB_B64);
+    expect("A".repeat(88)).not.toMatch(P256_PUB_B64);
   });
 });

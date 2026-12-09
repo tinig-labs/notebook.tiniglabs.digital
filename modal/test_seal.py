@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from notebook_phonemes import open_request, seal_response
+from notebook_phonemes import EPH_PUB_RE, open_request, seal_response
 
 V = json.loads((Path(__file__).parent.parent / "tests/fixtures/ipa-seal-vector.json").read_text(encoding="utf-8"))
 
@@ -30,3 +30,8 @@ def test_reply_round_trip():
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     assert json.loads(AESGCM(resp_key).decrypt(sealed[:12], sealed[12:], f"ipa-resp:{V['recordingId']}".encode())) == V["reply"]
+
+
+def test_header_check_accepts_browser_key():
+    assert EPH_PUB_RE.fullmatch(V["ephPub"])
+    assert not EPH_PUB_RE.fullmatch("A" * 86 + "==")

@@ -51,6 +51,9 @@ import re
 
 import modal
 
+# Base64 of an uncompressed P-256 point: 65 bytes = 87 chars + one "=".
+EPH_PUB_RE = re.compile(r"[A-Za-z0-9+/]{87}=")
+
 APP_NAME = "tinig-notebook-phonemes"
 ORIGIN = "https://notebook.tiniglabs.digital"
 SECRET_NAME = APP_NAME  # holds PHONEMES_TOKEN, shared with the Worker as MODAL_TOKEN
@@ -312,7 +315,7 @@ def api():
         check(authorization)
         if not x_job_id or not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", x_job_id):
             raise HTTPException(status_code=400, detail="bad job id")
-        if not x_eph_pub or not re.fullmatch(r"[A-Za-z0-9+/]{86}==", x_eph_pub):
+        if not x_eph_pub or not EPH_PUB_RE.fullmatch(x_eph_pub):
             raise HTTPException(status_code=400, detail="sealed jobs only")
         data = await read(request)
         await Phonemes().run_job.spawn.aio(data, x_job_id, x_eph_pub)
