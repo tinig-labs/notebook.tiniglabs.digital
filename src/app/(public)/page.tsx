@@ -6,6 +6,7 @@ import { NotebookMark } from "@/components/brand";
 import { Faq } from "@/components/faq";
 import { faqPageLd, JsonLd, type QA } from "@/components/json-ld";
 import { TOOLS, toolPath } from "@/lib/tools";
+import { GUIDES, guidePath } from "@/lib/guides";
 import { MAIN_SITE_URL, SITE_DESCRIPTION, SITE_URL } from "@/lib/constants";
 
 const TITLE = "Speech therapy recording app for SLPs · tinig labs notebook";
@@ -168,13 +169,13 @@ export default function Home() {
 
       <section aria-labelledby="tools" className="pb-20 sm:pb-28">
         <h2 id="tools" className="text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.25rem]">
-          Free tools for SLPs
+          Free tools and guides for SLPs
         </h2>
-        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted">No account needed. They run in your browser.</p>
+        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted">No account needed. The tools run in your browser.</p>
         <ul className="mt-8 grid gap-3 md:grid-cols-3">
-          {TOOLS.map((t) => (
+          {[...TOOLS.map((t) => ({ ...t, href: toolPath(t.slug) })), ...GUIDES.map((g) => ({ ...g, href: guidePath(g.slug) }))].map((t) => (
             <li key={t.slug}>
-              <Link href={toolPath(t.slug)} className="block h-full rounded-card bg-surface p-6 hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:p-8">
+              <Link href={t.href} className="block h-full rounded-card bg-surface p-6 hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:p-8">
                 <span className="font-semibold">{t.name}</span>
                 <span className="mt-1 block text-sm leading-relaxed text-muted">{t.summary}</span>
               </Link>

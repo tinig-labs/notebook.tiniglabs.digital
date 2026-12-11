@@ -24,6 +24,7 @@ export const TURNSTILE_SITE_KEY = "0x4AAAAAAGFTbJhzvdkMlt9m";
 // The notebook's own pages in the shared footer, which adds Brand, GitHub, Terms and Privacy.
 export const FOOTER_LINKS = [
   { label: "Free tools", href: "/tools" },
+  { label: "Guides", href: "/guides" },
   { label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
 ];
 
