@@ -40,8 +40,8 @@ export function HeaderActions() {
       <Link href="/sign-in" className={`${pill} text-text/70 hover:bg-surface hover:text-text`}>
         Sign in
       </Link>
-      <Link href="/#request" className={`${pill} hidden text-accent hover:bg-surface sm:block`}>
-        Request access
+      <Link href="/sign-in" className={`${pill} hidden text-accent hover:bg-surface sm:block`}>
+        Sign up
       </Link>
     </>
   );
@@ -60,9 +60,9 @@ export function HeroActions() {
     );
   return (
     <>
-      <a href="#request" className={`${big} bg-accent text-white hover:bg-accent-hover active:translate-y-px`}>
-        Request access
-      </a>
+      <Link href="/sign-in" className={`${big} bg-accent text-white hover:bg-accent-hover active:translate-y-px`}>
+        Get started free
+      </Link>
       <Link href="/sign-in" className={`${big} text-accent hover:bg-surface`}>
         Sign in
       </Link>

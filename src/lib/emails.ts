@@ -83,25 +83,3 @@ export function otpEmail(code: string, expiresAt?: string) {
     { kind: "p", text: "Didn't try to sign in? Ignore this email." },
   ], `${code} is your sign-in code.`);
 }
-
-export function requestReceivedEmail(name: string) {
-  return layout("We got your request", `Thanks, ${name.split(" ")[0] || "there"}`, [
-    { kind: "p", text: "Your request to join the notebook beta is in. We'll email you when your access is ready." },
-  ], "Your beta request is in.");
-}
-
-export function accessApprovedEmail() {
-  return layout("You're in: tinig labs notebook", "You're in", [
-    { kind: "p", text: "Your beta access is ready. Sign in with this email; we'll send you a code. No password needed." },
-    { kind: "button", text: "Open the notebook", href: `${SITE_URL}/sign-in` },
-    { kind: "p", text: "Tip: add it to your home screen to use it offline." },
-  ], "Your notebook beta access is ready.");
-}
-
-export function newRequestAlert(r: { email: string; name: string; clinic?: string | null; prcLicense?: string | null }) {
-  return layout(`Beta request: ${r.name}`, "New beta request", [
-    { kind: "p", text: `${r.name} <${r.email}>` },
-    { kind: "p", text: `Clinic: ${r.clinic || "—"} · PRC: ${r.prcLicense || "—"}` },
-    { kind: "button", text: "Review requests", href: `${SITE_URL}/admin` },
-  ], `${r.name} asked for beta access.`);
-}

@@ -6,7 +6,7 @@ tinig labs is run by one developer, so replies can take a few days.
 
 ## Ways to help
 
-- **Use it in your practice.** The notebook is in closed beta for SLPs. Request access on [the home page](https://notebook.tiniglabs.digital/#request), and tell us what gets in the way of your sessions.
+- **Use it in your practice.** The notebook is in open beta for SLPs. Sign up on [the home page](https://notebook.tiniglabs.digital/), and tell us what gets in the way of your sessions.
 - **Improve the code**, as described below.
 
 ## What's welcome

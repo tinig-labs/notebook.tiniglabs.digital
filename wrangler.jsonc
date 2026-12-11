@@ -26,8 +26,7 @@
   "observability": { "enabled": true, "head_sampling_rate": 1 },
   "vars": {
     "ACS_ENDPOINT": "https://tiniglabs-cs.asiapacific.communication.azure.com",
-    "ALERT_FROM": "no-reply@tiniglabs.digital",
-    "CONTACT_ALERT_TO": "hello@tiniglabs.digital"
+    "ALERT_FROM": "no-reply@tiniglabs.digital"
   }
   // Secrets (node scripts/push-secrets.mjs, from .dev.vars): DATABASE_URL, NEON_AUTH_BASE_URL,
   // NEON_AUTH_COOKIE_SECRET, NOTEBOOK_KEK, MODAL_ENDPOINT_URL, MODAL_TOKEN, CRON_SECRET, ADMIN_EMAILS,

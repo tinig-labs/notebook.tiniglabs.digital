@@ -12,13 +12,21 @@ export const recordKind = pgEnum("record_kind", ["patient", "recording", "label"
 export const ipaStatus = pgEnum("ipa_status", ["none", "queued", "done", "failed"]);
 export const requestStatus = pgEnum("request_status", ["pending", "approved", "denied"]);
 
-/** Beta access: only these emails (and ADMIN_EMAILS) can receive a sign-in code. */
+/** Emails blocked from signing in. Anyone else can sign up; ADMIN_EMAILS can't be blocked. */
+export const blocklist = pgTable("blocklist", {
+  email: text("email").primaryKey(), // lowercase
+  blockedAt: timestamp("blocked_at", { withTimezone: true }).notNull().defaultNow(),
+  blockedBy: text("blocked_by").notNull(),
+});
+
+/** Legacy: closed-beta approvals, unused since the beta opened. Kept for the record. */
 export const allowlist = pgTable("allowlist", {
   email: text("email").primaryKey(), // lowercase
   approvedAt: timestamp("approved_at", { withTimezone: true }).notNull().defaultNow(),
   approvedBy: text("approved_by").notNull(),
 });
 
+/** Legacy: closed-beta access requests, unused since the beta opened. Kept for the record. */
 export const accessRequests = pgTable(
   "access_requests",
   {
@@ -124,6 +132,8 @@ export const auditActions = [
   "access_approve",
   "access_deny",
   "access_revoke",
+  "access_block",
+  "access_unblock",
   "key_setup",
   "key_recover",
   "device_pair",

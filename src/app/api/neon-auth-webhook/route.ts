@@ -1,5 +1,5 @@
 import { otpEmail } from "@/lib/emails";
-import { isAllowed } from "@/lib/allowlist";
+import { isAllowed } from "@/lib/access";
 import { emailConfigured, sendEmail } from "@/lib/email";
 
 /**
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     const code = p.event_data?.otp_code;
     if (!to || !code) return Response.json({ error: "missing email or code" }, { status: 400 });
     if (!emailConfigured()) return Response.json({ error: "email not configured" }, { status: 503 });
-    // Defence in depth: the auth proxy already refuses unapproved emails.
+    // Defence in depth: the auth proxy already refuses blocked emails.
     if (!(await isAllowed(to))) return Response.json({ ok: true, skipped: true });
     const mail = otpEmail(code, p.event_data?.expires_at);
     // 5xx lets Neon retry; ACS accepts within a second or two.

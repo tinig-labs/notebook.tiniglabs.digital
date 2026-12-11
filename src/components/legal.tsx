@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 // Same shell as the terms and privacy pages on tiniglabs.digital.
 export const LEGAL_CONTACT = "hello@tiniglabs.digital";
-export const LEGAL_UPDATED = "November 20, 2026";
+export const LEGAL_UPDATED = "December 11, 2026";
 
 export function LegalPage({
   title,

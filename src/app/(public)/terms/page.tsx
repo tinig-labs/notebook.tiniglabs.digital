@@ -13,11 +13,12 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms" lede={<>The rules for using the <Brand /> notebook during the closed beta.</>}>
-      <Section id="beta" title="Closed beta">
+    <LegalPage title="Terms" lede={<>The rules for using the <Brand /> notebook during the beta.</>}>
+      <Section id="beta" title="Open beta">
         <P>
-          The notebook is free while in beta and open only to approved speech-language pathologists. Features may
-          change and things may break, so keep an export of anything you can&apos;t lose.
+          The notebook is free while in beta. It&apos;s made for practising speech-language pathologists, and
+          anyone can sign up with an email. We may block accounts that misuse it. Features may change and things may
+          break, so keep an export of anything you can&apos;t lose.
         </P>
       </Section>
 
