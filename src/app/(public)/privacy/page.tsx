@@ -14,9 +14,9 @@ export const metadata: Metadata = {
 // Keep in sync with src/db/schema.ts.
 const DATA = [
   {
-    what: "Your name, email, clinic and PRC no.",
-    when: "You request access or sign in",
-    why: "To run the closed beta and send sign-in codes",
+    what: "Your email (and name, clinic and PRC no. if you requested access in the closed beta)",
+    when: "You sign up or sign in",
+    why: "To run your account and send sign-in codes",
     kept: "Until you delete your account",
   },
   {
@@ -85,7 +85,7 @@ export default function PrivacyPage() {
           </li>
           <li>Our database and file storage hold only ciphertext. Audio is never public and has no shareable link.</li>
           <li>All traffic uses HTTPS (TLS). Sign-in uses one-time email codes; there are no passwords to leak.</li>
-          <li>Only approved beta users can sign in. You can sign out lost devices, which wipes their local copy.</li>
+          <li>Only you can sign in to your account. You can sign out lost devices, which wipes their local copy.</li>
           <li>Access, exports, transcriptions and deletions are logged, without patient content.</li>
         </List>
         <P>

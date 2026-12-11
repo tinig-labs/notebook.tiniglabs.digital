@@ -65,7 +65,7 @@ export function turnstileToken(form: HTMLFormElement) {
   return String(new FormData(form).get("cf-turnstile-response") ?? "");
 }
 
-export function resetTurnstile(form: HTMLFormElement | null) {
+export function resetTurnstile(form: HTMLElement | null) {
   const id = form?.querySelector<HTMLElement>("[data-turnstile]")?.dataset.widgetId;
   if (id && window.turnstile) window.turnstile.reset(id);
 }

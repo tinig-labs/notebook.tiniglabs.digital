@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Mail, ShieldCheck } from "lucide-react";
 import { authCall, authClient } from "@/lib/auth/client";
 import { Button, Field, Input } from "@/components/ui";
 import { FormError, safeNext } from "@/components/auth/auth-shell";
+import { Turnstile, resetTurnstile } from "@/components/turnstile";
 
-/** Passwordless: email → 6-digit code. Only approved beta emails receive a code. */
+/** Passwordless: email → 6-digit code. A new email gets an account on its first sign-in. */
 export function SignInForm() {
   const router = useRouter();
   const params = useSearchParams();
@@ -17,13 +19,24 @@ export function SignInForm() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  // The bot check sits outside both steps so Resend can use it too.
+  const bot = useRef<HTMLDivElement>(null);
 
   async function sendCode() {
     setPending(true);
     setError(null);
     setInfo(null);
-    const { error } = await authCall(authClient.emailOtp.sendVerificationOtp({ email: email.trim(), type: "sign-in" }));
+    const token = bot.current?.querySelector<HTMLInputElement>('[name="cf-turnstile-response"]')?.value ?? "";
+    const { error } = await authCall(
+      authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: "sign-in",
+        fetchOptions: { headers: { "x-turnstile-token": token } },
+      }),
+    );
     setPending(false);
+    // Tokens are single use.
+    resetTurnstile(bot.current);
     if (error) return setError(error.message);
     setStep("code");
     setInfo(`Code sent to ${email.trim()}.`);
@@ -96,6 +109,20 @@ export function SignInForm() {
           </button>
         </form>
       )}
+      <div ref={bot}>
+        <Turnstile />
+      </div>
+      <p className="text-xs text-muted">
+        New here? Your notebook is created when you first sign in. By continuing you agree to the{" "}
+        <Link href="/terms" className="font-semibold text-accent underline-offset-4 hover:underline">
+          terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="font-semibold text-accent underline-offset-4 hover:underline">
+          privacy notice
+        </Link>
+        .
+      </p>
       <p className="flex items-center gap-2 text-xs text-muted">
         <ShieldCheck size={14} aria-hidden="true" className="shrink-0 text-accent" />
         No password. Your notes and recordings are encrypted.

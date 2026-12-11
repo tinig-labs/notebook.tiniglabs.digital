@@ -43,7 +43,8 @@ secret, `src/lib/crypto/server.ts` and the `wrapped_dek`/`kek_version` columns. 
    using the `MODAL_TOKEN_ID` / `MODAL_TOKEN_SECRET` repo secrets from `modal token new`.
 4. **Secrets**: fill `.dev.vars` with production values, `node scripts/push-secrets.mjs`.
 5. **Deploy**: push to `main` (GitHub Actions) or `npm run deploy`. The custom domain is created from `wrangler.jsonc`.
-6. **Admins**: `ADMIN_EMAILS` can always sign in and see `/admin`, where beta requests are approved.
+6. **Admins**: `ADMIN_EMAILS` can always sign in and see `/admin`, where emails are blocked. Anyone else
+   can sign up; Turnstile guards the code request.
 
 Migrations are not run by CI: run `npm run db:migrate` before the deploy that needs them.
 
@@ -68,7 +69,7 @@ Migrations are not run by CI: run `npm run db:migrate` before the deploy that ne
 - **Lost recovery key and every device**: the notebook can't be opened by anyone. To let the user
   start again empty, delete their `records`, R2 objects and `user_keys` row (the account itself stays).
 - **Lost device**: the user signs it out in Settings → Devices; its local copy is wiped on next connect.
-  Revoking beta access (`/admin`) blocks every request at once.
+  Blocking the email (`/admin`) stops every request at once.
 - **Breach**: contain (rotate secrets, revoke sessions), assess within 24 h, notify the NPC and affected
   SLPs **within 72 hours** of discovery, record it, review. Contact: privacy@tiniglabs.digital.
 - **Audit log** (`audit_log`): sign-ins per device, exports, transcriptions, deletions, access changes.

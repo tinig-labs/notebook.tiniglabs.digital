@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AudioLines, Download, Mic, RefreshCw, ShieldCheck, Tags, WifiOff } from "lucide-react";
-import { RequestAccessForm } from "./request-access-form";
+import Link from "next/link";
+import { ArrowRight, AudioLines, Download, Mic, RefreshCw, ShieldCheck, Tags, WifiOff } from "lucide-react";
 import { HeroActions } from "@/components/session-links";
 import { NotebookMark } from "@/components/brand";
 import { SITE_URL } from "@/lib/constants";
@@ -9,6 +9,12 @@ export const metadata: Metadata = {
   title: { absolute: "tinig labs notebook" },
   alternates: { canonical: SITE_URL },
 };
+
+const STEPS = [
+  "Enter your email. We send a 6-digit code, no password.",
+  "Set up your notebook and save your recovery key.",
+  "Add a patient and record your first drill.",
+];
 
 const FEATURES = [
   { icon: Mic, title: "Record in a tap", text: "Clean, unprocessed audio for every drill." },
@@ -27,7 +33,7 @@ export default function Home() {
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-sm font-semibold text-accent">
             <span className="size-2 rounded-full bg-accent" aria-hidden="true" />
-            Closed beta for SLPs
+            Open beta for SLPs
           </p>
           <h1 className="mt-6 max-w-[14ch] text-[clamp(2.5rem,11vw,3rem)] font-medium leading-[1.05] tracking-[-0.035em] sm:text-[4.5rem]">
             Your patients&apos; voices, organised.
@@ -86,18 +92,33 @@ export default function Home() {
         </ul>
       </section>
 
-      <section id="request" aria-labelledby="request-title" className="on-dark scroll-mt-6 rounded-card bg-accent p-3 sm:p-4">
+      <section id="join" aria-labelledby="join-title" className="on-dark scroll-mt-6 rounded-card bg-accent p-3 sm:p-4">
         <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start">
           <div className="px-3 pt-5 text-[var(--gatas)] sm:px-6 sm:pt-8 lg:pb-8">
             <NotebookMark size={48} on="dark" />
-            <h2 id="request-title" className="mt-6 text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.75rem]">
+            <h2 id="join-title" className="mt-6 text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.75rem]">
               Join the beta
             </h2>
-            <p className="mt-4 max-w-[36ch] text-lg leading-relaxed text-[var(--mint)]">For practising SLPs. We&apos;ll email you when your access is ready.</p>
+            <p className="mt-4 max-w-[36ch] text-lg leading-relaxed text-[var(--mint)]">For practising SLPs. Free while in beta.</p>
             <span className="mt-6 block h-1 w-12 rounded-full bg-dahon" aria-hidden="true" />
           </div>
           <div className="rounded-panel bg-card p-6 text-text sm:p-10 on-light">
-            <RequestAccessForm />
+            <ol className="space-y-4">
+              {STEPS.map((step, i) => (
+                <li key={step} className="flex gap-4">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-sm font-semibold text-accent">
+                    {i + 1}
+                  </span>
+                  <span className="pt-1 leading-relaxed">{step}</span>
+                </li>
+              ))}
+            </ol>
+            <Link
+              href="/sign-in"
+              className="mt-8 inline-flex h-14 items-center gap-2 rounded-full bg-accent px-7 text-base font-semibold text-white hover:bg-accent-hover active:translate-y-px"
+            >
+              Get started free <ArrowRight size={20} aria-hidden="true" />
+            </Link>
           </div>
         </div>
       </section>

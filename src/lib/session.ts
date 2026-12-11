@@ -3,11 +3,11 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { auth } from "@/lib/auth/server";
-import { isAdminEmail, isAllowed } from "@/lib/allowlist";
+import { isAdminEmail, isAllowed } from "@/lib/access";
 
 export type CurrentUser = { id: string; email: string; name: string; admin: boolean; sessionId: string | null };
 
-/** Session for an approved beta user, memoised per request. Null when signed out or not approved. */
+/** Session for a signed-in user, memoised per request. Null when signed out or blocked. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   await connection();
   let session;
@@ -19,7 +19,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
   const u = session?.user;
   if (!u) return null;
-  // Access can be revoked after sign-in, so check on every request, not only at sign-in.
+  // An admin can block someone after sign-in, so check on every request, not only at sign-in.
   if (!(await isAllowed(u.email))) return null;
   return { id: u.id, email: u.email, name: u.name, admin: isAdminEmail(u.email), sessionId: session?.session?.id ?? null };
 });

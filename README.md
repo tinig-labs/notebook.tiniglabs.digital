@@ -36,21 +36,21 @@ An SLP records a patient saying a word or sentence from their own target list. A
 
 It's an installable app for Android, iPhone, iPad and computers. It works offline and syncs between devices. Patient data is end-to-end encrypted: it's encrypted on the device before it's stored or synced, with a key that only the user's own devices hold. New devices are approved from an existing one; a recovery key covers losing them all. Clips sent for IPA are sealed so only the model service can open them.
 
-The notebook is in closed beta for practising SLPs. Request access on [the home page](https://notebook.tiniglabs.digital/#request). The open speech corpus is a separate repository, [collect.tiniglabs.digital](https://github.com/tinig-labs/collect.tiniglabs.digital).
+The notebook is in open beta for practising SLPs. Sign up on [the home page](https://notebook.tiniglabs.digital/). The open speech corpus is a separate repository, [collect.tiniglabs.digital](https://github.com/tinig-labs/collect.tiniglabs.digital).
 
 ## What's in the app
 
 | Page | What it does |
 |---|---|
-| `/` | Explains the notebook and takes beta access requests |
-| `/sign-in` | Passwordless sign-in with a 6-digit email code, for approved emails only |
+| `/` | Explains the notebook and links to sign-up |
+| `/sign-in` | Passwordless sign-in and sign-up with a 6-digit email code |
 | `/app` | Patients, with search, sorting, recordings to review and the latest PCC |
 | `/app/patient` | One patient: consent, progress by target, the recording timeline and a side-by-side compare |
 | `/app/record` | The recording station: the target as a flashcard, with its ideal IPA, and a record button |
 | `/app/recording` | One recording: playback, the patient's IPA against the target as SODA tiles, scores, notes |
 | `/app/library` | Target words and sentences with their ideal IPA (CSV import and export), and labels |
 | `/app/settings` | Account, export to ZIP, devices, storage, and account deletion |
-| `/admin` | For admins: approve or remove beta access |
+| `/admin` | For admins: block or unblock an email |
 | `/privacy`, `/terms` | Privacy notice and Terms of Service, under the Data Privacy Act of 2012 |
 
 The app runs on Cloudflare Workers with Neon Postgres and Neon Auth, and stores encrypted audio in a private Cloudflare R2 bucket. Comparing IPA runs in the browser, using [panphon](https://github.com/dmort27/panphon)'s phonological features. The phoneme model runs on Modal when an SLP asks for a transcription.
