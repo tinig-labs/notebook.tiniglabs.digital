@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, AudioLines, ChevronDown, Download, Mic, RefreshCw, ShieldCheck, Tags, WifiOff } from "lucide-react";
+import { ArrowRight, AudioLines, Download, Mic, RefreshCw, ShieldCheck, Tags, WifiOff } from "lucide-react";
 import { HeroActions } from "@/components/session-links";
 import { NotebookMark } from "@/components/brand";
+import { Faq } from "@/components/faq";
+import { faqPageLd, JsonLd, type QA } from "@/components/json-ld";
+import { TOOLS, toolPath } from "@/lib/tools";
 import { MAIN_SITE_URL, SITE_DESCRIPTION, SITE_URL } from "@/lib/constants";
 
 const TITLE = "Speech therapy recording app for SLPs · tinig labs notebook";
@@ -29,7 +32,7 @@ const FEATURES = [
 ];
 
 // Every answer must stay true to the app, the Terms and the Privacy notice.
-const FAQ = [
+const FAQ: QA[] = [
   {
     q: "Who is the notebook for?",
     a: "Practising speech-language pathologists (SLPs), also called speech therapists. Anyone can sign up with an email address.",
@@ -91,22 +94,14 @@ const JSON_LD = {
       image: `${SITE_URL}/opengraph-image.png`,
       publisher: { "@id": `${MAIN_SITE_URL}/#organization` },
     },
-    {
-      "@type": "FAQPage",
-      "@id": `${SITE_URL}/#faq`,
-      mainEntity: FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
-    },
+    faqPageLd(`${SITE_URL}/#faq`, FAQ),
   ],
 };
 
 export default function Home() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        // Built from constants above; escaping < keeps the payload from closing the script tag.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
-      />
+      <JsonLd data={JSON_LD} />
       <section className="grid gap-12 pb-20 sm:pb-28 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3.5 py-1.5 text-sm font-semibold text-accent">
@@ -171,22 +166,24 @@ export default function Home() {
         </ul>
       </section>
 
-      <section aria-labelledby="faq" className="pb-20 sm:pb-28">
-        <h2 id="faq" className="text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.25rem]">
-          Questions
+      <section aria-labelledby="tools" className="pb-20 sm:pb-28">
+        <h2 id="tools" className="text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.25rem]">
+          Free tools for SLPs
         </h2>
-        <div className="mt-8 grid gap-3">
-          {FAQ.map(({ q, a }) => (
-            <details key={q} className="group rounded-card bg-surface px-6 py-5 sm:px-8">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold [&::-webkit-details-marker]:hidden">
-                {q}
-                <ChevronDown size={20} aria-hidden="true" className="shrink-0 text-accent transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="mt-3 max-w-[70ch] leading-relaxed text-muted">{a}</p>
-            </details>
+        <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-muted">No account needed. They run in your browser.</p>
+        <ul className="mt-8 grid gap-3 md:grid-cols-3">
+          {TOOLS.map((t) => (
+            <li key={t.slug}>
+              <Link href={toolPath(t.slug)} className="block h-full rounded-card bg-surface p-6 hover:ring-1 hover:ring-inset hover:ring-accent/40 sm:p-8">
+                <span className="font-semibold">{t.name}</span>
+                <span className="mt-1 block text-sm leading-relaxed text-muted">{t.summary}</span>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
+
+      <Faq id="faq" items={FAQ} />
 
       <section id="join" aria-labelledby="join-title" className="on-dark scroll-mt-6 rounded-card bg-accent p-3 sm:p-4">
         <div className="grid gap-8 lg:grid-cols-[1fr_1.2fr] lg:items-start">

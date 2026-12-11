@@ -12,8 +12,8 @@ const STYLE: Record<ErrorType, { tile: string; badge: string }> = {
   A: { tile: "bg-[var(--soda-a-tint)] ring-1 ring-inset ring-[var(--soda-a)]/40", badge: "bg-[var(--soda-a)] text-white" },
 };
 
-/** A static copy of a review tile, for the guide. */
-function MiniTile({ t, p, type }: { t: string | null; p: string | null; type: ErrorType }) {
+/** A static copy of a review tile, for the guide and the public PCC calculator. */
+export function MiniTile({ t, p, type }: { t: string | null; p: string | null; type: ErrorType }) {
   return (
     <span className={`relative inline-flex w-10 shrink-0 flex-col rounded-tag text-center ${STYLE[type].tile}`} aria-hidden="true">
       <span className={`ipa block pt-1 text-base leading-6 ${t ? "text-text/70" : "text-transparent"}`}>{t ?? "·"}</span>
