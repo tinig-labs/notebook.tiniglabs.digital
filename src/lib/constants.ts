@@ -3,6 +3,10 @@ export const MAIN_SITE_URL = "https://tiniglabs.digital";
 export const CONTACT_EMAIL = "hello@tiniglabs.digital";
 export const DPO_EMAIL = "privacy@tiniglabs.digital";
 
+/** The site's search and link-preview description; the home page's structured data uses it too. */
+export const SITE_DESCRIPTION =
+  "Free recording app for speech-language pathologists: record patient speech, draft IPA transcriptions, flag errors and track PCC. Works offline, encrypted.";
+
 /** Clips are short drills: 2 minutes is plenty and keeps phone storage and sync light. */
 export const MAX_RECORDING_MS = 120_000;
 export const MIN_RECORDING_MS = 300;

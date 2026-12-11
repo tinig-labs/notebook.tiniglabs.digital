@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Figtree, Montserrat, Noto_Sans } from "next/font/google";
-import { SITE_URL, MAIN_SITE_URL } from "@/lib/constants";
+import { SITE_URL, MAIN_SITE_URL, SITE_DESCRIPTION as description } from "@/lib/constants";
 import { ServiceWorker } from "@/components/service-worker";
 import "./globals.css";
 
 const figtree = Figtree({ variable: "--font-figtree", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600", "700"] });
 const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], weight: ["600"] });
 const noto = Noto_Sans({ variable: "--font-noto", subsets: ["latin", "latin-ext"], display: "swap" });
-
-const description = "Record, label and transcribe patient speech. Works offline, syncs across your devices, encrypted.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
