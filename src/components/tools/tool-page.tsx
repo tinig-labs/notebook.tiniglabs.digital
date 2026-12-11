@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import { Faq } from "@/components/faq";
 import { faqPageLd, JsonLd, type QA } from "@/components/json-ld";
+import { NotebookCta } from "@/components/notebook-cta";
 import { MAIN_SITE_URL, SITE_URL } from "@/lib/constants";
 import { TOOLS, toolPath, type Tool } from "@/lib/tools";
 
@@ -75,21 +76,7 @@ export function ToolPage({ tool, lede, children, about, faq }: { tool: Tool; led
       <Faq id="faq" items={faq} />
 
       <section aria-labelledby="more" className="pb-20 sm:pb-28">
-        <div className="on-dark rounded-card bg-accent p-6 text-[var(--gatas)] sm:p-10">
-          <h2 id="more" className="text-[1.75rem] font-medium leading-[1.2] tracking-[-0.02em] sm:text-[2.25rem]">
-            Track it over time in the notebook
-          </h2>
-          <p className="mt-4 max-w-[52ch] text-lg leading-relaxed text-[var(--mint)]">
-            Record your patients&apos; drills, get a draft IPA for each recording, and follow each target&apos;s PCC across sessions.
-            Free while in beta, end-to-end encrypted.
-          </p>
-          <Link
-            href="/"
-            className="mt-8 inline-flex h-14 items-center gap-2 rounded-full bg-[var(--gatas)] px-7 text-base font-semibold text-accent hover:bg-[var(--mint)] active:translate-y-px"
-          >
-            See the notebook <ArrowRight size={20} aria-hidden="true" />
-          </Link>
-        </div>
+        <NotebookCta id="more" />
 
         <h2 className="mt-14 text-xl font-semibold tracking-tight">More free tools</h2>
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
